@@ -23,6 +23,7 @@ from .models import (
     TelemetryEvent,
 )
 from .policy import validate_telemetry_record
+from .prometheus import prometheus_records
 
 DEFAULT_STATIC_THRESHOLDS: dict[str, float] = {
     "retry_count": 6.0,
@@ -132,23 +133,23 @@ def generate_demo_telemetry(seed: int = 42, buckets: int = 36) -> list[Telemetry
 
 
 def load_telemetry_file(path: str | Path) -> list[TelemetryEvent]:
-    """Load and validate authorized software telemetry from JSON, JSONL, or CSV."""
+    """Load and validate JSON, JSONL, CSV, or Prometheus software telemetry."""
     p = Path(path)
     raw_records: list[dict[str, Any]] = []
     suffix = p.suffix.lower()
-    text = p.read_text(encoding="utf-8")
-
-    if suffix == ".jsonl":
-        for line in text.splitlines():
+    if suffix == ".prom":
+        raw_records.extend(prometheus_records(p))
+    elif suffix == ".jsonl":
+        for line in p.read_text(encoding="utf-8").splitlines():
             stripped = line.strip()
             if stripped:
                 raw_records.append(json.loads(stripped))
     elif suffix == ".csv":
-        reader = csv.DictReader(text.splitlines())
+        reader = csv.DictReader(p.read_text(encoding="utf-8").splitlines())
         for row in reader:
             raw_records.append(dict(row))
     else:
-        parsed = json.loads(text)
+        parsed = json.loads(p.read_text(encoding="utf-8"))
         if isinstance(parsed, dict) and "events" in parsed:
             raw_records = list(parsed["events"])
         elif isinstance(parsed, list):

@@ -121,14 +121,20 @@ Verdicts render to ANSI-aware terminal text, JSON, canonical JSON-LD with a SHA-
 
 Global options: `--help`, `--version`, `--config`, `--output`, `--format {text,json,jsonld,markdown,html}`, `--verbose`, `--quiet`, `--dry-run`, `--no-color`, `--db`.
 
+Use `sixth connect snapshot.prom` or `sixth watch --source snapshot.prom` to read
+local [Prometheus text exposition](https://prometheus.io/docs/instrumenting/exposition_formats/)
+with standard metric names. Samples without an explicit timestamp use the file's
+modification time. If a file contains timestamped snapshots with repeated counter
+series, adjacent observations also emit `.delta` and per-second `.rate` metrics.
+
 | Command | Purpose |
 |---|---|
 | `doctor` | Verify Python 3.11+ stdlib readiness and SQLite WAL status |
 | `demo` | Run the deterministic 3-hyperedge subtle-drift fixture |
 | `inspect` | Inspect stored events, baselines, active mutes, and incidents |
-| `connect <file>` | Ingest authorized local JSON/JSONL/CSV telemetry |
+| `connect <file>` | Ingest authorized local JSON, JSONL, CSV, or Prometheus telemetry |
 | `baseline` | Compute Median/MAD/IQR baselines per stream |
-| `watch` | Run streaming detectors, duplicate discounting, and Alarm Court |
+| `watch [--source <file>]` | Run streaming detectors on stored events or a local source |
 | `explain [target]` | Print Mamdani rule activations and stream votes for a hyperedge |
 | `feedback <id> <label>` | Record `true_positive`, `false_positive`, or `noisy` calibration |
 | `replay` | Evaluate precision, recall, F1, and early lead time on held-out windows |
