@@ -133,23 +133,29 @@ def generate_demo_telemetry(seed: int = 42, buckets: int = 36) -> list[Telemetry
 
 
 def load_telemetry_file(path: str | Path) -> list[TelemetryEvent]:
-    """Load and validate JSON, JSONL, CSV, or Prometheus software telemetry."""
+    """Load and validate authorized software telemetry from JSON, JSONL, CSV, or OTLP JSONL.
+
+    OTLP JSONL files (one ``ExportMetricsServiceRequest`` / ``ExportTraceServiceRequest``
+    per line) are detected by their ``resourceMetrics`` / ``resourceSpans`` structure and
+    parsed into :class:`TelemetryEvent` instances via :func:`_load_otlp_jsonl`.
+    """
     p = Path(path)
     raw_records: list[dict[str, Any]] = []
     suffix = p.suffix.lower()
+    text = p.read_text(encoding="utf-8")
+
     if suffix == ".prom":
         raw_records.extend(prometheus_records(p))
     elif suffix == ".jsonl":
-        for line in p.read_text(encoding="utf-8").splitlines():
-            stripped = line.strip()
-            if stripped:
-                raw_records.append(json.loads(stripped))
+        lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
+        if lines and _looks_like_otlp_line(lines[0]):
+            return _load_otlp_jsonl(text)
+        raw_records = [json.loads(line) for line in lines]
     elif suffix == ".csv":
-        reader = csv.DictReader(p.read_text(encoding="utf-8").splitlines())
-        for row in reader:
-            raw_records.append(dict(row))
+        reader = csv.DictReader(text.splitlines())
+        raw_records = [dict(row) for row in reader]
     else:
-        parsed = json.loads(p.read_text(encoding="utf-8"))
+        parsed = json.loads(text)
         if isinstance(parsed, dict) and "events" in parsed:
             raw_records = list(parsed["events"])
         elif isinstance(parsed, list):
@@ -176,6 +182,277 @@ def load_telemetry_file(path: str | Path) -> list[TelemetryEvent]:
         )
     events.sort(key=lambda e: e.timestamp)
     return events
+
+
+def _looks_like_otlp_line(line: str) -> bool:
+    """Return True if a JSONL line is an OTLP export request envelope."""
+    try:
+        obj = json.loads(line)
+    except json.JSONDecodeError:
+        return False
+    return isinstance(obj, dict) and (
+        isinstance(obj.get("resourceMetrics"), list)
+        or isinstance(obj.get("resourceSpans"), list)
+    )
+
+
+def _load_otlp_jsonl(text: str) -> list[TelemetryEvent]:
+    """Parse OTLP JSONL export requests into validated TelemetryEvent instances."""
+    events: list[TelemetryEvent] = []
+    for line in text.splitlines():
+        stripped = line.strip()
+        if not stripped:
+            continue
+        obj = json.loads(stripped)
+        if not isinstance(obj, dict):
+            continue
+        if isinstance(obj.get("resourceMetrics"), list):
+            events.extend(_otlp_resource_metrics_to_events(obj["resourceMetrics"]))
+        elif isinstance(obj.get("resourceSpans"), list):
+            events.extend(_otlp_resource_spans_to_events(obj["resourceSpans"]))
+    for event in events:
+        validate_telemetry_record(event.to_dict())
+    events.sort(key=lambda e: e.timestamp)
+    return events
+
+
+def _otlp_any_value(value: Any) -> Any:
+    """Convert an OTLP AnyValue (proto3 JSON mapping) to a native Python value."""
+    if isinstance(value, dict):
+        if "stringValue" in value:
+            return value["stringValue"]
+        if "boolValue" in value:
+            return value["boolValue"]
+        if "intValue" in value:
+            try:
+                return int(value["intValue"])
+            except (TypeError, ValueError):
+                return value["intValue"]
+        if "doubleValue" in value:
+            try:
+                return float(value["doubleValue"])
+            except (TypeError, ValueError):
+                return value["doubleValue"]
+        if "arrayValue" in value:
+            return [
+                _otlp_any_value(item)
+                for item in value.get("arrayValue", {}).get("values", [])
+            ]
+        if "kvlistValue" in value:
+            return {
+                str(item.get("key", "")): _otlp_any_value(item.get("value"))
+                for item in value.get("kvlistValue", {}).get("values", [])
+            }
+    return value
+
+
+def _otlp_attribute_value(attr: Any) -> Any:
+    """Convert a single OTLP KeyValue attribute to a native (key, value) pair."""
+    if isinstance(attr, dict):
+        key = str(attr.get("key", ""))
+        return key, _otlp_any_value(attr.get("value"))
+    return "", None
+
+
+def _otlp_resource_metadata(resource: Any) -> tuple[str, dict[str, Any]]:
+    """Extract service.name and remaining attributes from an OTLP Resource."""
+    service = "otel-collector"
+    metadata: dict[str, Any] = {}
+    if isinstance(resource, dict):
+        for attr in resource.get("attributes", []):
+            key, val = _otlp_attribute_value(attr)
+            if not key:
+                continue
+            if key == "service.name":
+                service = str(val) if val is not None else service
+            else:
+                metadata[key] = val
+    return service, metadata
+
+
+def _otlp_scope_metadata(scope: Any) -> dict[str, Any]:
+    """Extract scope name/version from an OTLP InstrumentationScope."""
+    metadata: dict[str, Any] = {}
+    if isinstance(scope, dict):
+        name = scope.get("name")
+        if name is not None:
+            metadata["scope_name"] = str(name)
+        version = scope.get("version")
+        if version is not None:
+            metadata["scope_version"] = str(version)
+    return metadata
+
+
+def _otlp_datapoint_metadata(dp: Any) -> dict[str, Any]:
+    """Extract data point attributes into metadata."""
+    metadata: dict[str, Any] = {}
+    if isinstance(dp, dict):
+        for attr in dp.get("attributes", []):
+            key, val = _otlp_attribute_value(attr)
+            if key:
+                metadata[key] = val
+    return metadata
+
+
+def _otlp_to_float(value: Any) -> float | None:
+    """Best-effort conversion of an OTLP numeric value to float."""
+    if isinstance(value, bool):
+        return float(int(value))
+    if isinstance(value, (int, float)):
+        return float(value)
+    if isinstance(value, str):
+        try:
+            return float(value)
+        except ValueError:
+            return None
+    if isinstance(value, dict):
+        for key in ("asDouble", "asInt", "doubleValue", "intValue", "value"):
+            if key in value:
+                return _otlp_to_float(value[key])
+    return None
+
+
+def _otlp_datapoint_value(dp: Any) -> float | None:
+    """Extract the scalar value from an OTLP data point."""
+    if not isinstance(dp, dict):
+        return None
+    val = dp.get("value")
+    if val is not None:
+        return _otlp_to_float(val)
+    for key in ("asDouble", "asInt", "doubleValue", "intValue"):
+        if key in dp:
+            return _otlp_to_float(dp[key])
+    return None
+
+
+def _otlp_datapoint_time_seconds(dp: Any) -> float:
+    """Extract the record timestamp (seconds) from an OTLP data point."""
+    if not isinstance(dp, dict):
+        return 0.0
+    for key in ("timeUnixNano", "time_unix_nano"):
+        raw = dp.get(key)
+        if raw is not None:
+            try:
+                nanos = int(raw) if isinstance(raw, str) else int(float(raw))
+                return nanos / 1_000_000_000.0
+            except (TypeError, ValueError):
+                return 0.0
+    return 0.0
+
+
+def _otlp_metric_data_points(metric: Any) -> list[dict[str, Any]]:
+    """Return the data points for a single OTLP Metric, regardless of data type."""
+    if not isinstance(metric, dict):
+        return []
+    for key in (
+        "gauge",
+        "sum",
+        "histogram",
+        "exponentialHistogram",
+        "exponential_histogram",
+        "summary",
+    ):
+        data = metric.get(key)
+        if isinstance(data, dict):
+            points = data.get("dataPoints")
+            if isinstance(points, list):
+                return points
+    return []
+
+
+def _otlp_resource_metrics_to_events(resource_metrics: list[Any]) -> list[TelemetryEvent]:
+    """Convert a list of OTLP ResourceMetrics into TelemetryEvent instances."""
+    events: list[TelemetryEvent] = []
+    for rm in resource_metrics:
+        if not isinstance(rm, dict):
+            continue
+        service, base_metadata = _otlp_resource_metadata(rm.get("resource"))
+        for sm in rm.get("scopeMetrics", []):
+            if not isinstance(sm, dict):
+                continue
+            scope_metadata = _otlp_scope_metadata(sm.get("scope"))
+            for metric in sm.get("metrics", []):
+                if not isinstance(metric, dict):
+                    continue
+                metric_name = str(metric.get("name") or "otlp-metric")
+                unit = metric.get("unit")
+                if unit is not None:
+                    base_metadata["unit"] = str(unit)
+                for dp in _otlp_metric_data_points(metric):
+                    value = _otlp_datapoint_value(dp)
+                    if value is None:
+                        continue
+                    metadata = dict(base_metadata)
+                    metadata.update(scope_metadata)
+                    metadata.update(_otlp_datapoint_metadata(dp))
+                    events.append(
+                        TelemetryEvent(
+                            timestamp=_otlp_datapoint_time_seconds(dp),
+                            service=service,
+                            metric=metric_name,
+                            value=value,
+                            sensor_id=str(scope_metadata.get("scope_name", "default")),
+                            hyperedge="core-pipeline",
+                            correlation_group="",
+                            metadata=metadata,
+                        )
+                    )
+    return events
+
+
+def _otlp_resource_spans_to_events(resource_spans: list[Any]) -> list[TelemetryEvent]:
+    """Convert a list of OTLP ResourceSpans into TelemetryEvent instances (span duration)."""
+    events: list[TelemetryEvent] = []
+    for rs in resource_spans:
+        if not isinstance(rs, dict):
+            continue
+        service, base_metadata = _otlp_resource_metadata(rs.get("resource"))
+        for ss in rs.get("scopeSpans", []):
+            if not isinstance(ss, dict):
+                continue
+            scope_metadata = _otlp_scope_metadata(ss.get("scope"))
+            for span in ss.get("spans", []):
+                if not isinstance(span, dict):
+                    continue
+                span_name = str(span.get("name") or "otlp-span")
+                start_ts = _otlp_span_time_seconds(span, "startTimeUnixNano")
+                end_ts = _otlp_span_time_seconds(span, "endTimeUnixNano")
+                value = end_ts - start_ts if end_ts and start_ts else 0.0
+                metadata = dict(base_metadata)
+                metadata.update(scope_metadata)
+                metadata.update(_otlp_datapoint_metadata(span))
+                metadata["span_name"] = span_name
+                metadata["span_kind"] = str(span.get("kind", "SPAN_KIND_UNSPECIFIED"))
+                status = span.get("status")
+                if isinstance(status, dict):
+                    metadata["status_code"] = str(status.get("code", "STATUS_CODE_UNSET"))
+                events.append(
+                    TelemetryEvent(
+                        timestamp=start_ts or 0.0,
+                        service=service,
+                        metric=f"span:{span_name}",
+                        value=round(value * 1000.0, 4),
+                        sensor_id=str(scope_metadata.get("scope_name", "default")),
+                        hyperedge="core-pipeline",
+                        correlation_group="",
+                        metadata=metadata,
+                    )
+                )
+    return events
+
+
+def _otlp_span_time_seconds(span: Any, key: str) -> float:
+    """Extract a span timestamp (seconds) from an OTLP Span."""
+    if not isinstance(span, dict):
+        return 0.0
+    raw = span.get(key)
+    if raw is None:
+        return 0.0
+    try:
+        nanos = int(raw) if isinstance(raw, str) else int(float(raw))
+        return nanos / 1_000_000_000.0
+    except (TypeError, ValueError):
+        return 0.0
 
 
 def align_telemetry_streams(
