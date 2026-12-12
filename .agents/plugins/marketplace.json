@@ -1,0 +1,28 @@
+{
+  "name": "himanshu5trpth-digital-sixth-sense",
+  "owner": {
+    "name": "Himanshu Tripathi",
+    "url": "https://github.com/himanshu5trpth"
+  },
+  "plugins": [
+    {
+      "name": "digital-sixth-sense",
+      "source": ".",
+      "description": "Notice the little signals before they become big problems.",
+      "version": "0.1.0",
+      "skills": [
+        "skills/sixth/SKILL.md",
+        "skills/digital-sixth-sense/SKILL.md"
+      ],
+      "mcpServers": {
+        "digital-sixth-sense": {
+          "command": "python3",
+          "args": ["-m", "digital_sixth_sense.cli", "mcp"],
+          "env": {
+            "PYTHONPATH": "src"
+          }
+        }
+      }
+    }
+  ]
+}

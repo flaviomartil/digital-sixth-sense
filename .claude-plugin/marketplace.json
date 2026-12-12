@@ -1,0 +1,23 @@
+{
+  "name": "himanshu5trpth-digital-sixth-sense",
+  "owner": {
+    "name": "Himanshu Tripathi",
+    "url": "https://github.com/himanshu5trpth"
+  },
+  "plugins": [
+    {
+      "name": "digital-sixth-sense",
+      "source": ".",
+      "description": "Notice the little signals before they become big problems.",
+      "version": "0.1.0",
+      "category": "observability",
+      "tags": [
+        "neurosymbolic-ai",
+        "anomaly-detection",
+        "concept-drift",
+        "fuzzy-logic",
+        "mcp"
+      ]
+    }
+  ]
+}

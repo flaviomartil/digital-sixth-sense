@@ -1,0 +1,52 @@
+$ sixth --no-color doctor
+Digital Sixth Sense v0.1.0 — Doctor Check
+  Status:      ok (Radar ears perked. Static thresholds still napping.)
+  Python:      3.11.18 (stdlib-only core: True)
+  SQLite WAL:  .sixth/sixth.db (exists=False)
+
+$ sixth --no-color --dry-run demo
+=== Digital Sixth Sense — Alarm Court Verdict (v0.1.0) ===
+Quietly noticing the subtle drift static thresholds sleep right through.
+
+[WHISPER] hyperedge=billing-mesh  priority=39.3/100  state=QUIET  id=inc-ac5b47bd12
+  Votes: raw=0.59 -> effective=0.59 (discounted 0.00 redundant) | missing_streams=1
+  Fuzzy: drift=1.00, corroboration=0.27, persistence=1.00
+  Note:  [WHISPER] billing-mesh: Fused 0.59 effective independent vote(s) across 1 stream(s). Static thresholds remained silent.
+    - billing-sync.schema_warnings (bill-01): val=1.09 | MAD-z=-0.03 | CUSUM+=17.2 | ADWIN! | vote=0.59*1.00=0.59
+  Checks:
+    * Inspect billing-sync.schema_warnings (bill-01): MAD-z=-0.03, CUSUM+=17.2, ADWIN=True.
+    * Verify telemetry shipper health for 1 stream(s) with gaps.
+
+[URGENT] hyperedge=checkout-pipeline  priority=89.4/100  state=ARMED  id=inc-7e9a71fb53
+  Votes: raw=3.00 -> effective=2.03 (discounted 0.97 redundant) | missing_streams=0
+  Fuzzy: drift=1.00, corroboration=0.92, persistence=1.00
+  Note:  [URGENT] checkout-pipeline: Discounted 0.97 redundant vote(s) from correlated duplicate sensors (raw=3.00 -> effective=2.03). Static thresholds remained silent.
+    - api-gateway.retry_count (gw-main): val=2.56 | MAD-z=+14.20 | CUSUM+=109.6 | ADWIN! | vote=1.00*1.00=1.00
+    - cache-node.memory_mb (cache-01): val=553.84 | MAD-z=+5.21 | CUSUM+=59.2 | ADWIN! | vote=1.00*0.52=0.52
+    - queue-worker.queue_lag_ms (qw-main): val=211.02 | MAD-z=+9.72 | CUSUM+=104.3 | ADWIN! | vote=1.00*0.52=0.52
+  Checks:
+    * Inspect api-gateway.retry_count (gw-main): MAD-z=+14.20, CUSUM+=109.6, ADWIN=True.
+    * Inspect cache-node.memory_mb (cache-01): MAD-z=+5.21, CUSUM+=59.2, ADWIN=True.
+    * Inspect queue-worker.queue_lag_ms (qw-main): MAD-z=+9.72, CUSUM+=104.3, ADWIN=True.
+
+[WHISPER] hyperedge=echo-cluster  priority=39.3/100  state=QUIET  id=inc-1442bef802
+  Votes: raw=2.50 -> effective=0.62 (discounted 1.87 redundant) | missing_streams=0
+  Fuzzy: drift=1.00, corroboration=0.28, persistence=0.94
+  Note:  [WHISPER] echo-cluster: Discounted 1.87 redundant vote(s) from correlated duplicate sensors (raw=2.50 -> effective=0.62). Static thresholds remained silent.
+    - edge-proxy.latency_ms (pod-replica-2): val=141.66 | MAD-z=+1.29 | CUSUM+=50.3 | ADWIN! | vote=0.64*0.25=0.16
+    - edge-proxy.latency_ms (pod-replica-4): val=141.76 | MAD-z=+1.28 | CUSUM+=49.1 | ADWIN! | vote=0.63*0.25=0.16
+    - edge-proxy.latency_ms (pod-replica-1): val=141.56 | MAD-z=+1.22 | CUSUM+=49.8 | ADWIN! | vote=0.63*0.25=0.16
+    - edge-proxy.latency_ms (pod-replica-3): val=141.78 | MAD-z=+1.12 | CUSUM+=43.8 | ADWIN! | vote=0.60*0.25=0.15
+  Checks:
+    * Inspect edge-proxy.latency_ms (pod-replica-2): MAD-z=+1.29, CUSUM+=50.3, ADWIN=True.
+    * Inspect edge-proxy.latency_ms (pod-replica-4): MAD-z=+1.28, CUSUM+=49.1, ADWIN=True.
+    * Inspect edge-proxy.latency_ms (pod-replica-1): MAD-z=+1.22, CUSUM+=49.8, ADWIN=True.
+
+$ sixth --no-color --dry-run replay
+=== Digital Sixth Sense — Held-Out Replay ===
+Windows=6 | TP=5 | FP=0 | FN=0
+Precision=100.00% | Recall=100.00% | F1=100.00%
+Static-threshold TP=0 | Early lead advantage=14.0 buckets
+
+$ sixth --dry-run demo --format html --output dossier.html
+Wrote HTML Fuzzy Court Dossier.

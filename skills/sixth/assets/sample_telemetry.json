@@ -1,0 +1,16 @@
+{
+  "events": [
+    {"timestamp": 1770000000.0, "service": "api-gateway", "metric": "retry_count", "value": 1.0, "sensor_id": "gw-main", "hyperedge": "checkout-pipeline"},
+    {"timestamp": 1770000000.0, "service": "queue-worker", "metric": "queue_lag_ms", "value": 118.0, "sensor_id": "qw-main", "hyperedge": "checkout-pipeline"},
+    {"timestamp": 1770000060.0, "service": "api-gateway", "metric": "retry_count", "value": 1.1, "sensor_id": "gw-main", "hyperedge": "checkout-pipeline"},
+    {"timestamp": 1770000060.0, "service": "queue-worker", "metric": "queue_lag_ms", "value": 120.5, "sensor_id": "qw-main", "hyperedge": "checkout-pipeline"},
+    {"timestamp": 1770000120.0, "service": "api-gateway", "metric": "retry_count", "value": 1.05, "sensor_id": "gw-main", "hyperedge": "checkout-pipeline"},
+    {"timestamp": 1770000120.0, "service": "queue-worker", "metric": "queue_lag_ms", "value": 119.2, "sensor_id": "qw-main", "hyperedge": "checkout-pipeline"},
+    {"timestamp": 1770000180.0, "service": "api-gateway", "metric": "retry_count", "value": 1.4, "sensor_id": "gw-main", "hyperedge": "checkout-pipeline"},
+    {"timestamp": 1770000180.0, "service": "queue-worker", "metric": "queue_lag_ms", "value": 135.0, "sensor_id": "qw-main", "hyperedge": "checkout-pipeline"},
+    {"timestamp": 1770000240.0, "service": "api-gateway", "metric": "retry_count", "value": 1.8, "sensor_id": "gw-main", "hyperedge": "checkout-pipeline"},
+    {"timestamp": 1770000240.0, "service": "queue-worker", "metric": "queue_lag_ms", "value": 154.0, "sensor_id": "qw-main", "hyperedge": "checkout-pipeline"},
+    {"timestamp": 1770000300.0, "service": "api-gateway", "metric": "retry_count", "value": 2.3, "sensor_id": "gw-main", "hyperedge": "checkout-pipeline"},
+    {"timestamp": 1770000300.0, "service": "queue-worker", "metric": "queue_lag_ms", "value": 178.0, "sensor_id": "qw-main", "hyperedge": "checkout-pipeline"}
+  ]
+}

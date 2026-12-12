@@ -1,0 +1,24 @@
+{
+  "name": "digital-sixth-sense",
+  "version": "0.1.0",
+  "description": "Notice the little signals before they become big problems. Multi-stream drift detection, correlated-duplicate discounting, and Mamdani fuzzy alarm court.",
+  "author": {
+    "name": "Himanshu Tripathi",
+    "url": "https://github.com/himanshu5trpth"
+  },
+  "license": "MIT",
+  "repository": "https://github.com/himanshu5trpth/digital-sixth-sense",
+  "skills": [
+    "./skills/sixth",
+    "./skills/digital-sixth-sense"
+  ],
+  "mcpServers": {
+    "digital-sixth-sense": {
+      "command": "python3",
+      "args": ["-m", "digital_sixth_sense.cli", "mcp"],
+      "env": {
+        "PYTHONPATH": "${CLAUDE_PLUGIN_ROOT}/src"
+      }
+    }
+  }
+}
